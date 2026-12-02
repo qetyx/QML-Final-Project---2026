@@ -39,7 +39,7 @@ Exp2_Filt <- Exp2 |>
 
 ##Preliminary Plotting
 ```{r}
-#| label: Experiment 1.1 Plotting Code
+#| label: DEFUNCT Experiment 1.1 Plotting Code
 
 #Scatter and Violin plot
 Exp1_Factor |>
@@ -220,4 +220,46 @@ Exp2_Filt |>
 #    y = "Response (1-7)"
 #  ) +
 #  coord_flip()
+```
+
+##Analysis Code
+```{r}
+#| label: Experiment 1 Cumulative RM
+Exp1_Factor$Response <- ordered(Exp1_Factor$Response, levels = 1:7)
+
+Exp1_bm <- brm(
+  formula = Response ~ WordType + (1 | Subject) + (1 | Item),
+  #Note the "(1 | ___) for Subject and Item denotes a random intercept for each participant and item, essentially grouping each participant's responses together. The intercepts are random as R calculates the intercept for each subject and item individually.
+  family = cumulative(link = "logit"),
+  data = Exp1_Factor,
+  seed = 1272,
+  file = "./data/Form-Based_FinalProj/Exp1_bm"
+)
+
+summary(Exp1_bm)
+
+pp_check(Exp1_bm)
+
+conditional_effects(Exp1_bm)
+#Note: Attractor is the reference category in WordType, so other values will be compared with it. In summary, because the other values are negative, sentences containing an Attractor word (words more iconically associated with the novel word) were more highly rated.
+```
+
+```{r}
+#| label: Experiment 2 Cumulative RM
+
+Exp2_Filt$Rating <- ordered(Exp2_Filt$Rating, levels = 1:7)
+
+Exp2_bm <- brm(
+  formula = Rating ~ WordType + (1 | Subject) + (1 | Item),
+  family = cumulative(link = "logit"),
+  data = Exp2_Filt,
+  seed = 1272,
+  file = "./data/Form-Based_FinalProj/Exp2_bm"
+)
+
+summary(Exp2_bm)
+
+pp_check(Exp2_bm)
+
+conditional_effects(Exp2_bm)
 ```
