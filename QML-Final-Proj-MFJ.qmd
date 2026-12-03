@@ -85,7 +85,8 @@ Exp1 |>
 #marginal_effects(Exp1, "WordType", categorical = TRUE)
 ```
 
-##Exp 2 :: Plotting Code
+
+##Exp 2 Plotting Code
 ```{r}
 Exp2_Analysis |>
   ggplot(aes(WordType, as.numeric(Rating))) +

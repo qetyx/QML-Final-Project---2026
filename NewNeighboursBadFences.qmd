@@ -39,58 +39,6 @@ Exp2_Filt <- Exp2 |>
 
 ##Preliminary Plotting
 ```{r}
-#| label: DEFUNCT Experiment 1.1 Plotting Code
-
-#Scatter and Violin plot
-Exp1_Factor |>
-  ggplot(aes(WordType, as.numeric(Response))) +
-  
-  geom_jitter(width = 0.3, height = 0.25, size = 0.75, alpha = 0.5) +
-  
-  geom_violin(alpha = 0.2, linewidth = 0.4, color = "black", fill = "red") +
-  
-  scale_y_continuous(
-    breaks = 1:7
-  ) +
-  
-  labs(
-    x = "Word Type",
-    y = "Response (1-7)"
-  ) +
-  
-  theme(
-    legend.position = "none",
-  )
-
-#Bar chart
-Exp1_Factor |>
-  ggplot(aes(WordType, fill = factor(Response))) +
-  
-  geom_bar(position = "fill") + 
-  
-  scale_fill_brewer(palette = "Blues") +
-  
-   scale_y_continuous(
-    breaks = 1:7
-  ) +
-  
-  scale_y_reverse() +
-  
-  labs(
-    x = "Word Type",
-    y = "Response (1-7)",
-    fill = "Reponse"
-  ) +
-  
-  guides(fill = guide_legend(reverse = T)) +
-  
-  theme(
-    axis.text.y = element_blank(),
-    axis.ticks.y = element_blank()
-  )
-```
-
-```{r}
 #| label: Experiment 1.2 Plotting Code
 
 #Scatter and Violin plot
@@ -222,7 +170,7 @@ Exp2_Filt |>
 #  coord_flip()
 ```
 
-##Analysis Code
+##Cumulative Analysis Code
 ```{r}
 #| label: Experiment 1 Cumulative RM
 Exp1_Factor$Response <- ordered(Exp1_Factor$Response, levels = 1:7)
@@ -262,4 +210,120 @@ summary(Exp2_bm)
 pp_check(Exp2_bm)
 
 conditional_effects(Exp2_bm)
+```
+
+##Experiment 2 Gaussian Analysis Code
+```{r} 
+#| label: Obtain summary measures
+#Make factors and change levels required here?? (bc we did for other model iirc)
+
+#NB: if we're treating the Likert scale as numeric discrete here (below I am treating it as numeric continuous), we really only want median, min/max, and range!
+
+Exp2_summ <- Exp2_Filt |>
+group_by(WordType) |>
+summarise(
+mean(Rating), median(Rating), sd(Rating)
+) |>
+mutate(
+across(where(is.numeric), round, digits = 2)
+)
+
+Exp2_summ
+```
+
+```{r}
+#| label: Output as table
+
+# Output the summaries as a table
+knitr::kable(
+Exp2_summ,
+digits = 2,
+col.names = c("Word Type", "mean", "median", "SD")
+) ## again, which summary measures are we using?
+```
+
+```{r}
+#| label: Fit Gaussian model
+
+
+Exp2_bm <- brm(
+    formula = Rating ~ WordType,
+    family = gaussian,
+    data = Exp2_Filt,
+    seed = 1272,
+    file = "cache/Exp2_bm"
+)
+```
+
+```{r}
+#| label: Summary and plotting
+
+# Obtain summary measures
+summary(Exp2_bm)
+
+# Plot posterior probability densities
+mcmc_dens(Exp2_bm, pars = c("b_Intercept", "b_WordTypecontrol", "b_WordTypetarget", "sigma"))
+
+# Get CrIs
+# 90%
+fixef(Exp2_bm, probs = c(0.05, 0.95)) |> round(2)
+# 80%
+fixef(Exp2_bm, probs = c(0.1, 0.9)) |> round(2)
+# 70%
+fixef(Exp2_bm, probs = c(0.15, 0.85)) |> round(2)
+# 60%
+fixef(Exp2_bm, probs = c(0.2, 0.8)) |> round(2)
+
+# Get MCMC drawss
+Exp2_bm_draws <- as_draws_df(Exp2_bm)
+
+# Get expected values
+Exp2_bm_draws <- Exp2_bm_draws |>
+mutate(
+  attractor = b_Intercept,
+  target = b_Intercept + b_WordTypetarget,
+  control = b_Intercept + b_WordTypecontrol
+)
+
+# Pivot draws
+Exp2_bm_long <- Exp2_bm_draws |>
+select(attractor, target, control) |>
+pivot_longer(everything(), names_to = "WordType", values_to = "epred")
+
+Exp2_bm_long
+
+# Plot
+Exp2_bm_long |>
+ggplot(aes(epred, WordType)) +
+stat_halfeye(.width = c(0.5, 0.95)) +
+  labs(
+    x = "Ratings", y = "Word Type"
+)
+
+# Plot expected values
+conditional_effects(Exp2_bm, effects = "WordType")
+
+# Also pp_check
+pp_check(Exp2_bm)
+```
+
+```{r}
+#| label: Model diagnostics
+
+### Diagnostic checks see model summary
+
+# Check MCMC chains with trace plot
+mcmc_trace(Exp2_bm, regex_pars = "^b_|sigma")
+```
+
+We fitted a Bayesian regression model using the brms package (Bürkner 2017) in R (R Core Team 2025). We used a Gaussian distribution for the outcome variable, Rating. We included Word Type (attractor/target/control) as the regression predictor... 
+
+The model was fitted with four MCMC chains, each with 2000 iterations, of which 1000 for warm-up. The default brms priors were used. See Table 1 for the regression coefficients table... 
+
+```{r}
+#| label: Table 1
+
+# Regression coefficients of a Bayesian model of Likert scale ratings
+
+fixef(Exp2_bm) |> round(2) |> knitr::kable()
 ```
